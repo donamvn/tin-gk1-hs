@@ -23,10 +23,20 @@
   .tong b { display:block; font-size:24px; } .tong span { color:var(--muted); font-size:12px; }
   .search { position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0 10px; }
   .search input { width:100%; font-size:16px; padding:11px 14px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); }
-  .chips { display:flex; gap:8px; overflow-x:auto; padding:2px 0 10px; scrollbar-width:none; }
-  .chip { flex:none; border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:999px; padding:7px 12px; font-size:13px; white-space:nowrap; }
-  .chip.on { background:var(--acc2); border-color:var(--acc2); color:#fff; font-weight:700; }
-  .chip small { opacity:.75; }
+  .grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:4px 0 12px; }
+  .col { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .col h3 { margin:0; font-size:12px; text-align:center; color:var(--muted); font-weight:700; letter-spacing:.5px; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:10px; padding:7px 2px; font-size:14px; font-weight:700; text-align:center; line-height:1.15; }
+  .chip small { display:block; font-weight:500; font-size:11px; color:var(--muted); }
+  .chip.on { background:var(--acc2); border-color:var(--acc2); color:#fff; } .chip.on small { color:#eaffd6; }
+  .chip.all { width:100%; margin-bottom:6px; padding:9px; }
+  .han { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0 4px; }
+  .han div { border-radius:16px; padding:12px 14px; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.12); }
+  .han .d1 { background:linear-gradient(135deg,#f59e0b,#ea580c); } .han .d2 { background:linear-gradient(135deg,#e11d48,#be123c); }
+  .han span { display:block; font-size:12px; font-weight:600; opacity:.95; text-transform:uppercase; letter-spacing:.4px; }
+  .han b { display:block; font-size:22px; line-height:1.15; margin:4px 0 2px; }
+  .han small { font-size:12px; opacity:.95; }
+  .lock .han { text-align:left; margin-top:16px; } .lock .han b { font-size:18px; }
   .lop { background:var(--card); border:1px solid var(--line); border-radius:16px; margin:12px 0; overflow:hidden; }
   .lop header { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); }
   .lop header h2 { font-size:16px; margin:0; flex:1; }
@@ -51,12 +61,15 @@
     <input id="pw" type="password" inputmode="text" autocomplete="off" placeholder="Nhập mã xem" autofocus>
     <div class="err" id="err"></div>
     <button class="btn" type="submit">Xem danh sách</button>
+    <div class="han"><div class="d1"><span>Hạn nộp đơn thi bù</span><b>Thứ Hai 30/11</b><small>chậm nhất, nộp cho thầy dạy Tin</small></div><div class="d2"><span>Ngày thi bù</span><b>Thứ Ba 01/12</b><small>năm 2026 · theo lịch thầy báo</small></div></div>
   </form>
 </div>
 <div class="toast" id="toast"></div>
 <script>
 const DATA = /*__DATA__*/null;
 const KEY = 'gk1-ma-xem';
+const HAN_HTML = `<div class="han"><div class="d1"><span>Hạn nộp đơn thi bù</span><b>Thứ Hai 30/11</b><small>chậm nhất, nộp cho thầy dạy Tin</small></div><div class="d2"><span>Ngày thi bù</span><b>Thứ Ba 01/12</b><small>năm 2026 · theo lịch thầy báo</small></div></div>`;
+const HAN_TXT = 'Hạn nộp đơn xin kiểm tra bù: chậm nhất THỨ HAI 30/11/2026. Ngày thi bù: THỨ BA 01/12/2026.';
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -76,16 +89,18 @@ function hien(d) {
   const tongChua = d.lop.reduce((a, l) => a + l.chua, 0), tongSi = d.lop.reduce((a, l) => a + l.siSo, 0);
   app.append(el('h1', '', 'Học sinh chưa hoàn thành bài kiểm tra giữa kì I – Tin học'));
   app.append(el('div', 'sub', `Năm học 2026–2027 · Số liệu lúc ${d.capNhat} · Bài thi đã đóng 21/11/2026`));
+  const han = document.createElement('div'); han.innerHTML = HAN_HTML; app.append(han.firstElementChild);
   const tong = el('div', 'tong');
   for (const [b, s] of [[tongChua, 'em chưa thi'], [tongSi, 'sĩ số toàn trường'], [d.lop.filter((l) => l.chua).length, 'lớp có em chưa thi']]) {
     const x = el('div'); x.append(el('b', '', b), el('span', '', s)); tong.append(x);
   }
   app.append(tong);
   const sw = el('div', 'search'); const q = el('input'); q.type = 'search'; q.placeholder = 'Tìm tên học sinh (gõ không dấu cũng được)…';
-  const chips = el('div', 'chips'); sw.append(q, chips); app.append(sw);
+  sw.append(q); app.append(sw);
+  const chips = el('div'); app.append(chips);
   const list = el('div'); app.append(list);
   const note = el('div', 'note');
-  note.append('Học sinh lỡ bài thi tải "Mẫu đơn xin kiểm tra bù" tại ', Object.assign(el('a', '', 'itin.donam.vn'), { href: 'https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf', target: '_blank', rel: 'noopener' }), ' (ngay ở màn đăng nhập), xin xác nhận của GVCN và phụ huynh rồi nộp cho thầy dạy Tin để xếp lịch thi bù.');
+  note.append('Học sinh lỡ bài thi tải "Mẫu đơn xin kiểm tra bù" tại ', Object.assign(el('a', '', 'itin.donam.vn'), { href: 'https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf', target: '_blank', rel: 'noopener' }), ' (ngay ở màn đăng nhập), xin xác nhận của GVCN và phụ huynh rồi nộp cho thầy dạy Tin — chậm nhất Thứ Hai 30/11, thi bù Thứ Ba 01/12/2026.');
   app.append(note);
 
   let chon = 'all';
@@ -102,7 +117,7 @@ function hien(d) {
       h.append(el('h2', '', `Lớp ${l.lop}`), el('span', 'n', `${l.chua}/${l.siSo} chưa thi`));
       const cp = el('button', 'copy', 'Sao chép'); cp.type = 'button';
       cp.onclick = async () => {
-        const txt = `Lớp ${l.lop} – ${l.chua}/${l.siSo} em chưa hoàn thành bài KT giữa kì I môn Tin học:\n` + d.hs.filter((x) => x.l === l.lop).map((x, i) => `${i + 1}. ${x.t}${TT[x.s] ? ' (' + TT[x.s] + ')' : ''}`).join('\n');
+        const txt = `Lớp ${l.lop} – ${l.chua}/${l.siSo} em chưa hoàn thành bài KT giữa kì I môn Tin học:\n` + d.hs.filter((x) => x.l === l.lop).map((x, i) => `${i + 1}. ${x.t}${TT[x.s] ? ' (' + TT[x.s] + ')' : ''}`).join('\n') + '\n\n' + HAN_TXT + '\nMẫu đơn: https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf';
         try { await navigator.clipboard.writeText(txt); toast('Đã sao chép danh sách lớp ' + l.lop); } catch { toast('Không sao chép được — hãy chọn và sao chép tay'); }
       };
       h.append(cp); box.append(h);
@@ -116,9 +131,22 @@ function hien(d) {
     }
     if (!list.children.length) list.append(el('div', 'empty', 'Không tìm thấy học sinh phù hợp.'));
   };
-  const chip = (v, txt) => { const c = el('button', 'chip' + (v === chon ? ' on' : '')); c.type = 'button'; c.append(txt); c.onclick = () => { chon = v; [...chips.children].forEach((x) => x.classList.toggle('on', x === c)); ve(); }; return c; };
-  chips.append(chip('all', 'Tất cả lớp'));
-  for (const l of d.lop) { const s = el('small', '', ` · ${l.chua}/${l.siSo}`); const c = chip(l.lop, `Lớp ${l.lop}`); c.append(s); chips.append(c); }
+  const tatCa = [];
+  const chip = (v, txt, extra = '') => {
+    const c = el('button', 'chip' + extra + (v === chon ? ' on' : '')); c.type = 'button'; c.append(txt);
+    c.onclick = () => { chon = v; tatCa.forEach((x) => x.classList.toggle('on', x === c)); ve(); list.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    tatCa.push(c); return c;
+  };
+  chips.append(chip('all', `Tất cả lớp · ${tongChua} em`, ' all'));
+  const grid = el('div', 'grid');
+  for (const k of [6, 7, 8, 9]) {
+    const col = el('div', 'col'); col.append(el('h3', '', `KHỐI ${k}`));
+    for (const l of d.lop.filter((x) => x.khoi === k)) {
+      const c = chip(l.lop, l.lop.replace(' (nay lớp 9)', '')); c.append(el('small', '', `${l.chua}/${l.siSo}`)); col.append(c);
+    }
+    grid.append(col);
+  }
+  chips.append(grid);
   q.oninput = ve; ve();
 }
 
