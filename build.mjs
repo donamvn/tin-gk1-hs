@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { webcrypto as wc } from 'node:crypto'
 
 const pass = process.argv[2]
-if (!pass || pass.length < 8) throw new Error('Cần mã xem >= 8 ký tự: node build.mjs <mã>')
+if (!pass || pass.length < 6) throw new Error('Cần mã xem >= 6 ký tự: node build.mjs <mã>')
 const d = JSON.parse(readFileSync('build/data.json', 'utf8'))
 
 // Tên lớp hiển thị: bỏ tiền tố trường "DT"; lớp 9 còn hồ sơ năm trước ghi rõ.
