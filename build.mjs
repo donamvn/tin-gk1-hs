@@ -13,8 +13,10 @@ if (!pass || pass.length < 6) throw new Error('Cần mã xem >= 6 ký tự: node
 const d = JSON.parse(readFileSync('build/data.json', 'utf8'))
 // Lớp thi hình thức khác — không thống kê (thầy chốt 30/11/2026).
 const BO_LOP = new Set(['DT8A4', 'DT9A4'])
-d.lop = d.lop.filter((x) => !BO_LOP.has(x.lop))
-d.hs = d.hs.filter((h) => !BO_LOP.has(h.l))
+// Hồ sơ năm cũ 8A/8B/8C (2025-2026, nay 9A1–9A3): thầy không dạy 9A1–9A3 ⇒ bỏ (thầy chốt 30/11/2026).
+d.lop = d.lop.filter((x) => !BO_LOP.has(x.lop) && x.nien_khoa === '2026-2027')
+const LOP_GIU = new Set(d.lop.map((x) => x.lop))
+d.hs = d.hs.filter((h) => LOP_GIU.has(h.l))
 // Em đã nộp đơn xin kiểm tra bù (build/don.json: [{l:'DT7A2', t:'Họ tên'}]) ⇒ cờ dn = 1 (tô xanh).
 let don = []
 try { don = JSON.parse(readFileSync('build/don.json', 'utf8')) } catch { /* chưa có đơn */ }

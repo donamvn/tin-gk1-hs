@@ -6,6 +6,14 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import puppeteer from '../video-on-tap-hk1/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js'
 
 const d = JSON.parse(readFileSync('build/data.json', 'utf8'))
+const BO_LOP = new Set(['DT8A4', 'DT9A4']) // thi hình thức khác — không thống kê
+// Hồ sơ năm cũ 8A/8B/8C (2025-2026, nay 9A1–9A3): thầy không dạy 9A1–9A3 ⇒ bỏ (thầy chốt 30/11/2026).
+d.lop = d.lop.filter((x) => !BO_LOP.has(x.lop) && x.nien_khoa === '2026-2027')
+const LOP_GIU = new Set(d.lop.map((x) => x.lop))
+d.hs = d.hs.filter((h) => LOP_GIU.has(h.l))
+let donDs = []
+try { donDs = JSON.parse(readFileSync('build/don.json', 'utf8')) } catch { /* chưa có đơn */ }
+const coDon = new Set(donDs.map((x) => `${x.l}|${x.t.normalize('NFC')}`))
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const tenLop = (l, nk) => (nk === '2025-2026' ? `${l} cũ (nay lớp 9)` : l.replace(/^DT(?=\d)/, ''))
 const TT = { chua_vao: 'Chưa vào thi', bai_trang: 'Nộp bài trắng', chua_nop: 'Chưa nộp bài' }
@@ -18,11 +26,16 @@ const theoTen = (a, b) => coll.compare(tenRieng(a.t), tenRieng(b.t)) || coll.com
 const lop = d.lop
   .map((x) => ({ goc: x.lop, ten: tenLop(x.lop, x.nien_khoa), khoi: x.g, siSo: x.si_so, cu: x.nien_khoa === '2025-2026' }))
   .sort((a, b) => a.khoi - b.khoi || a.cu - b.cu || a.ten.localeCompare(b.ten, 'vi', { numeric: true }))
-for (const l of lop) l.hs = d.hs.filter((h) => h.l === l.goc).sort(theoTen)
+for (const l of lop) {
+  l.hs = d.hs.filter((h) => h.l === l.goc).map((h) => ({ ...h, dn: coDon.has(`${h.l}|${h.t.normalize('NFC')}`) })).sort(theoTen)
+  l.don = l.hs.filter((h) => h.dn).length
+}
+const tongDon = lop.reduce((s, l) => s + l.don, 0)
 const tong = lop.reduce((s, l) => s + l.hs.length, 0)
 const anchor = (l) => 'lop-' + l.goc.toLowerCase()
 
 const box = '<span class="box"></span>'
+const boxTick = '<span class="box tick">✓</span>'
 const HAN = `<div class="han">
   <div><small>HẠN NỘP ĐƠN</small><b>Thứ Hai 30/11/2026</b></div>
   <div><small>NGÀY KIỂM TRA BÙ</small><b>Thứ Ba 01/12/2026</b></div>
@@ -32,13 +45,13 @@ const bia = `<section class="bia">
   <div class="truong">THCS Hồng Vân 2 – Phân hiệu Duyên Thái · Bộ môn Tin học</div>
   <h1>Checklist đơn xin kiểm tra bù<br><span>Giữa kì I – Tin học · Năm học 2026–2027</span></h1>
   ${HAN}
-  <p class="mota">${tong} học sinh chưa hoàn thành bài kiểm tra ở ${lop.length} lớp (số liệu ${esc(d.capNhat)}).
+  <p class="mota">${tong} học sinh chưa hoàn thành bài kiểm tra ở ${lop.length} lớp (không tính 8A4, 9A4 — thi hình thức khác); <b class="xanh">${tongDon} em đã nộp đơn</b> (tô xanh, đã tích sẵn ô Nộp đơn).
   Mỗi lớp một trang — bấm tên lớp để nhảy tới. Đánh dấu ✓ vào ô khi học sinh <b>nộp đơn</b>,
   khi đơn <b>đủ chữ ký GVCN + phụ huynh</b>, và khi em <b>đã kiểm tra bù</b>.</p>
   <table class="tong">
     <thead><tr><th>Lớp</th><th>Sĩ số</th><th>Cần nộp đơn</th><th>Đã nộp</th><th>Đủ chữ ký</th><th>Đã thi bù</th><th>Ghi chú</th></tr></thead>
-    <tbody>${lop.map((l) => `<tr><td><a href="#${anchor(l)}">${esc(l.ten)}</a></td><td class="so">${l.siSo}</td><td class="so"><b>${l.hs.length}</b></td><td></td><td></td><td></td><td></td></tr>`).join('')}
-    <tr class="cong"><td>Cộng</td><td class="so">${lop.reduce((s, l) => s + l.siSo, 0)}</td><td class="so"><b>${tong}</b></td><td></td><td></td><td></td><td></td></tr></tbody>
+    <tbody>${lop.map((l) => `<tr><td><a href="#${anchor(l)}">${esc(l.ten)}</a></td><td class="so">${l.siSo}</td><td class="so"><b>${l.hs.length}</b></td><td class="so don">${l.don}</td><td></td><td></td><td></td></tr>`).join('')}
+    <tr class="cong"><td>Cộng</td><td class="so">${lop.reduce((s, l) => s + l.siSo, 0)}</td><td class="so"><b>${tong}</b></td><td class="so don">${tongDon}</td><td></td><td></td><td></td></tr></tbody>
   </table>
 </section>`
 
@@ -48,13 +61,13 @@ const trangLop = (l) => `<section class="lop" id="${anchor(l)}">
       <tr><th colspan="7" class="dau">
         <div class="dong1">
           <h2>Lớp ${esc(l.ten)}</h2>
-          <div class="dem">Cần nộp đơn: <b>${l.hs.length}</b>/${l.siSo} em &nbsp;·&nbsp; Đã nộp: <span class="o"></span> &nbsp;·&nbsp; Đã thi bù: <span class="o"></span></div>
+          <div class="dem">Chưa thi: <b>${l.hs.length}</b>/${l.siSo} &nbsp;·&nbsp; Đã nộp đơn: <b class="xanh">${l.don}</b> &nbsp;·&nbsp; Đã thi bù: <span class="o"></span></div>
         </div>
-        <div class="dong2">Hạn nộp đơn <b>Thứ Hai 30/11</b> · Kiểm tra bù <b>Thứ Ba 01/12/2026</b> · <a href="#muc-luc">↩ Về trang tổng hợp</a></div>
+        <div class="dong2">Kiểm tra bù <b>Thứ Ba 01/12/2026, 00:00–23:59 trên iTin</b> · chỉ em đã nộp đơn (xanh) · 2 lượt · <a href="#muc-luc">↩ Về trang tổng hợp</a></div>
       </th></tr>
       <tr><th>TT</th><th>Họ và tên</th><th>Tình trạng</th><th>Nộp<br>đơn</th><th>Đủ chữ<br>ký</th><th>Đã thi<br>bù</th><th>Ghi chú</th></tr>
     </thead>
-    <tbody>${l.hs.map((h, i) => `<tr><td class="so">${i + 1}</td><td class="ten">${esc(h.t)}</td><td class="tt ${h.s}">${TT[h.s] ?? esc(h.s)}</td><td class="c">${box}</td><td class="c">${box}</td><td class="c">${box}</td><td></td></tr>`).join('')}
+    <tbody>${l.hs.map((h, i) => `<tr${h.dn ? ' class="dn"' : ''}><td class="so">${i + 1}</td><td class="ten">${esc(h.t)}</td><td class="tt ${h.s}">${TT[h.s] ?? esc(h.s)}</td><td class="c">${h.dn ? boxTick : box}</td><td class="c">${box}</td><td class="c">${box}</td><td></td></tr>`).join('')}
     ${`<tr class="trong"><td></td><td></td><td></td><td class="c">${box}</td><td class="c">${box}</td><td class="c">${box}</td><td></td></tr>`.repeat(2)}</tbody>
   </table>
   ${l.hs.length <= 16 ? '<div class="ghichu"><b>Ghi chú của lớp</b></div>' : ''}
@@ -102,6 +115,9 @@ const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>
   .c { text-align: center }
   .box { display: inline-block; width: 5.5mm; height: 5.5mm; border: 1.2pt solid #172033; border-radius: 1mm; background: #fff; vertical-align: middle }
   .trong td { background: #fff !important }
+  .ds tbody tr.dn td { background: #dcfce7 } .ds tbody tr.dn .ten { color: #14532d }
+  .box.tick { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 900; font-size: 11pt; line-height: 5.2mm; text-align: center }
+  .xanh, .don { color: #15803d; font-weight: 700 }
   tr { break-inside: avoid }
   .ghichu { margin-top: 4mm; border: 0.6pt solid #9aa3b5; border-radius: 2mm; min-height: 32mm; padding: 2mm 3mm; font-size: 9.5pt; color: #5b6475; break-inside: avoid }
   .ghichung { font-size: 20pt; color: #0b6b3a; border-bottom: 2.5pt solid #0b6b3a; padding-bottom: 1.5mm; margin: 0 0 2mm }
