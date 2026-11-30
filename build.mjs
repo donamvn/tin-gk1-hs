@@ -11,12 +11,25 @@ import { webcrypto as wc } from 'node:crypto'
 const pass = process.argv[2]
 if (!pass || pass.length < 6) throw new Error('Cần mã xem >= 6 ký tự: node build.mjs <mã>')
 const d = JSON.parse(readFileSync('build/data.json', 'utf8'))
+// Lớp thi hình thức khác — không thống kê (thầy chốt 30/11/2026).
+const BO_LOP = new Set(['DT8A4', 'DT9A4'])
+d.lop = d.lop.filter((x) => !BO_LOP.has(x.lop))
+d.hs = d.hs.filter((h) => !BO_LOP.has(h.l))
+// Em đã nộp đơn xin kiểm tra bù (build/don.json: [{l:'DT7A2', t:'Họ tên'}]) ⇒ cờ dn = 1 (tô xanh).
+let don = []
+try { don = JSON.parse(readFileSync('build/don.json', 'utf8')) } catch { /* chưa có đơn */ }
+const coDon = new Set(don.map((x) => `${x.l}|${x.t.normalize('NFC')}`))
 
 // Tên lớp hiển thị: bỏ tiền tố trường "DT"; lớp 9 còn hồ sơ năm trước ghi rõ.
 const tenLop = (l, nk) => (nk === '2025-2026' ? `${l} cũ (nay lớp 9)` : l.replace(/^DT(?=\d)/, ''))
-const lop = d.lop.map((x) => ({ lop: tenLop(x.lop, x.nien_khoa), khoi: x.g, siSo: x.si_so, chua: x.chua, goc: x.lop }))
+const lop = d.lop.map((x) => ({
+  lop: tenLop(x.lop, x.nien_khoa), khoi: x.g, siSo: x.si_so, chua: x.chua, goc: x.lop,
+  don: d.hs.filter((h) => h.l === x.lop && coDon.has(`${h.l}|${h.t.normalize('NFC')}`)).length,
+}))
 const map = Object.fromEntries(d.lop.map((x) => [x.lop, tenLop(x.lop, x.nien_khoa)]))
-const hs = d.hs.map((h) => ({ t: h.t, l: map[h.l] ?? h.l, s: h.s }))
+const hs = d.hs.map((h) => ({ t: h.t, l: map[h.l] ?? h.l, s: h.s, ...(coDon.has(`${h.l}|${h.t.normalize('NFC')}`) ? { dn: 1 } : {}) }))
+const soDon = hs.filter((h) => h.dn).length
+if (soDon !== don.length) console.warn(`⚠️ ${don.length} đơn nhưng khớp ${soDon} em trong danh sách chưa thi`)
 // Thứ tự: khối 6→9, lớp năm nay trước lớp "cũ"
 lop.sort((a, b) => a.khoi - b.khoi || a.lop.localeCompare(b.lop, 'vi', { numeric: true }))
 const payload = JSON.stringify({ capNhat: d.capNhat, lop, hs })
@@ -34,4 +47,4 @@ mkdirSync('docs', { recursive: true })
 writeFileSync('docs/index.html', tpl.replace('/*__DATA__*/null', blob))
 writeFileSync('docs/robots.txt', 'User-agent: *\nDisallow: /\n')
 writeFileSync('docs/.nojekyll', '')
-console.log(`docs/index.html — ${hs.length} học sinh, ${lop.length} lớp, cập nhật ${d.capNhat}`)
+console.log(`docs/index.html — ${hs.length} học sinh, ${lop.length} lớp, ${soDon} em đã nộp đơn, cập nhật ${d.capNhat}`)

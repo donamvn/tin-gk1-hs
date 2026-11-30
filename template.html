@@ -44,6 +44,10 @@
   .copy { border:1px solid var(--line); background:var(--bg); color:var(--text); border-radius:10px; padding:6px 10px; font-size:13px; }
   .bar { height:4px; background:var(--line); } .bar i { display:block; height:4px; background:var(--warn); }
   ol { margin:0; padding:4px 14px 8px 40px; } li { padding:6px 0; border-bottom:1px dashed var(--line); } li:last-child { border:0; }
+  li.dn { background:#dcfce7; color:#14532d; margin:0 -14px 0 -40px; padding:6px 14px 6px 40px; font-weight:600; }
+  @media (prefers-color-scheme: dark) { li.dn { background:#12361f; color:#bbf7d0; } }
+  .tag.dn { background:#16a34a; color:#fff; }
+  .tong .ok b { color:#16a34a; }
   .tag { font-size:11px; padding:2px 7px; border-radius:6px; margin-left:6px; background:#fde68a; color:#78350f; white-space:nowrap; }
   .empty { text-align:center; color:var(--muted); padding:30px 0; }
   .note { font-size:13px; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:16px; }
@@ -61,15 +65,15 @@
     <input id="pw" type="password" inputmode="text" autocomplete="off" placeholder="Nhập mã xem" autofocus>
     <div class="err" id="err"></div>
     <button class="btn" type="submit">Xem danh sách</button>
-    <div class="han"><div class="d1"><span>Hạn nộp đơn thi bù</span><b>Thứ Hai 30/11</b><small>chậm nhất, nộp cho thầy dạy Tin</small></div><div class="d2"><span>Ngày thi bù</span><b>Thứ Ba 01/12</b><small>năm 2026 · theo lịch thầy báo</small></div></div>
+    <div class="han"><div class="d1"><span>Hạn nộp đơn thi bù</span><b>Thứ Hai 30/11</b><small>chậm nhất, nộp cho thầy dạy Tin</small></div><div class="d2"><span>Ngày thi bù</span><b>Thứ Ba 01/12</b><small>mở cả ngày 00:00–23:59 trên iTin</small></div></div>
   </form>
 </div>
 <div class="toast" id="toast"></div>
 <script>
 const DATA = /*__DATA__*/null;
 const KEY = 'gk1-ma-xem';
-const HAN_HTML = `<div class="han"><div class="d1"><span>Hạn nộp đơn thi bù</span><b>Thứ Hai 30/11</b><small>chậm nhất, nộp cho thầy dạy Tin</small></div><div class="d2"><span>Ngày thi bù</span><b>Thứ Ba 01/12</b><small>năm 2026 · theo lịch thầy báo</small></div></div>`;
-const HAN_TXT = 'Hạn nộp đơn xin kiểm tra bù: chậm nhất THỨ HAI 30/11/2026. Ngày thi bù: THỨ BA 01/12/2026.';
+const HAN_HTML = `<div class="han"><div class="d1"><span>Hạn nộp đơn thi bù</span><b>Thứ Hai 30/11</b><small>chậm nhất, nộp cho thầy dạy Tin</small></div><div class="d2"><span>Ngày thi bù</span><b>Thứ Ba 01/12</b><small>mở cả ngày 00:00–23:59 trên iTin</small></div></div>`;
+const HAN_TXT = 'Hạn nộp đơn xin kiểm tra bù: chậm nhất THỨ HAI 30/11/2026. Thi bù: THỨ BA 01/12/2026, mở cả ngày 00:00–23:59 trên iTin (chỉ em ĐÃ NỘP ĐƠN mới thấy bài, làm 2 lần). Mật khẩu: số điện thoại hoặc Duyenthai2026.';
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -87,12 +91,13 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('s
 function hien(d) {
   const app = $('#app'); app.replaceChildren();
   const tongChua = d.lop.reduce((a, l) => a + l.chua, 0), tongSi = d.lop.reduce((a, l) => a + l.siSo, 0);
+  const tongDon = d.hs.filter((h) => h.dn).length;
   app.append(el('h1', '', 'Học sinh chưa hoàn thành bài kiểm tra giữa kì I – Tin học'));
   app.append(el('div', 'sub', `Năm học 2026–2027 · Số liệu lúc ${d.capNhat} · Bài thi đã đóng 21/11/2026`));
   const han = document.createElement('div'); han.innerHTML = HAN_HTML; app.append(han.firstElementChild);
   const tong = el('div', 'tong');
-  for (const [b, s] of [[tongChua, 'em chưa thi'], [tongSi, 'sĩ số toàn trường'], [d.lop.filter((l) => l.chua).length, 'lớp có em chưa thi']]) {
-    const x = el('div'); x.append(el('b', '', b), el('span', '', s)); tong.append(x);
+  for (const [b, s, c] of [[tongChua, 'em chưa thi', ''], [tongDon, '💚 đã nộp đơn', 'ok'], [tongChua - tongDon, 'chưa nộp đơn', '']]) {
+    const x = el('div', c); x.append(el('b', '', b), el('span', '', s)); tong.append(x);
   }
   app.append(tong);
   const sw = el('div', 'search'); const q = el('input'); q.type = 'search'; q.placeholder = 'Tìm tên học sinh (gõ không dấu cũng được)…';
@@ -100,7 +105,7 @@ function hien(d) {
   const chips = el('div'); app.append(chips);
   const list = el('div'); app.append(list);
   const note = el('div', 'note');
-  note.append('Học sinh lỡ bài thi tải "Mẫu đơn xin kiểm tra bù" tại ', Object.assign(el('a', '', 'itin.donam.vn'), { href: 'https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf', target: '_blank', rel: 'noopener' }), ' (ngay ở màn đăng nhập), xin xác nhận của GVCN và phụ huynh rồi nộp cho thầy dạy Tin — chậm nhất Thứ Hai 30/11, thi bù Thứ Ba 01/12/2026.');
+  note.append('Học sinh lỡ bài thi tải "Mẫu đơn xin kiểm tra bù" tại ', Object.assign(el('a', '', 'itin.donam.vn'), { href: 'https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf', target: '_blank', rel: 'noopener' }), ' (ngay ở màn đăng nhập), xin xác nhận của GVCN và phụ huynh rồi nộp cho thầy dạy Tin — chậm nhất Thứ Hai 30/11. Em ĐÃ NỘP ĐƠN (tô xanh 💚) sẽ thấy "Kiểm tra bù giữa kì 1" trên iTin, mở cả ngày Thứ Ba 01/12/2026 (00:00–23:59), làm 2 lần. Đăng nhập bằng mã học sinh; mật khẩu là số điện thoại hoặc Duyenthai2026.');
   app.append(note);
 
   let chon = 'all';
@@ -114,17 +119,22 @@ function hien(d) {
       if (!ds.length && (k || !l.chua)) continue;
       dem += ds.length;
       const box = el('section', 'lop'); const h = el('header');
-      h.append(el('h2', '', `Lớp ${l.lop}`), el('span', 'n', `${l.chua}/${l.siSo} chưa thi`));
+      h.append(el('h2', '', `Lớp ${l.lop}`), el('span', 'n', `${l.chua}/${l.siSo} chưa thi · 💚 ${l.don || 0} đơn`));
       const cp = el('button', 'copy', 'Sao chép'); cp.type = 'button';
       cp.onclick = async () => {
-        const txt = `Lớp ${l.lop} – ${l.chua}/${l.siSo} em chưa hoàn thành bài KT giữa kì I môn Tin học:\n` + d.hs.filter((x) => x.l === l.lop).map((x, i) => `${i + 1}. ${x.t}${TT[x.s] ? ' (' + TT[x.s] + ')' : ''}`).join('\n') + '\n\n' + HAN_TXT + '\nMẫu đơn: https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf';
+        const txt = `Lớp ${l.lop} – ${l.chua}/${l.siSo} em chưa hoàn thành bài KT giữa kì I môn Tin học:\n` + d.hs.filter((x) => x.l === l.lop).map((x, i) => `${i + 1}. ${x.t}${TT[x.s] ? ' (' + TT[x.s] + ')' : ''}${x.dn ? ' — ĐÃ NỘP ĐƠN' : ''}`).join('\n') + '\n\n' + HAN_TXT + '\nMẫu đơn: https://itin.donam.vn/mau-don/don-xin-kiem-tra-bu.pdf';
         try { await navigator.clipboard.writeText(txt); toast('Đã sao chép danh sách lớp ' + l.lop); } catch { toast('Không sao chép được — hãy chọn và sao chép tay'); }
       };
       h.append(cp); box.append(h);
       const bar = el('div', 'bar'); const fill = el('i'); fill.style.width = `${(100 * l.chua) / l.siSo}%`; bar.append(fill); box.append(bar);
       if (ds.length) {
         const ol = el('ol');
-        for (const x of ds) { const li = el('li', '', x.t); if (TT[x.s]) li.append(el('span', 'tag', TT[x.s])); ol.append(li); }
+        for (const x of ds) {
+          const li = el('li', x.dn ? 'dn' : '', x.t);
+          if (TT[x.s]) li.append(el('span', 'tag', TT[x.s]));
+          if (x.dn) li.append(el('span', 'tag dn', '💚 Đã nộp đơn'));
+          ol.append(li);
+        }
         box.append(ol);
       } else box.append(el('div', 'empty', 'Cả lớp đã làm bài 🎉'));
       list.append(box);
@@ -142,7 +152,7 @@ function hien(d) {
   for (const k of [6, 7, 8, 9]) {
     const col = el('div', 'col'); col.append(el('h3', '', `KHỐI ${k}`));
     for (const l of d.lop.filter((x) => x.khoi === k)) {
-      const c = chip(l.lop, l.lop.replace(' (nay lớp 9)', '')); c.append(el('small', '', `${l.chua}/${l.siSo}`)); col.append(c);
+      const c = chip(l.lop, l.lop.replace(' (nay lớp 9)', '')); c.append(el('small', '', `${l.chua} · 💚${l.don || 0}`)); col.append(c);
     }
     grid.append(col);
   }
